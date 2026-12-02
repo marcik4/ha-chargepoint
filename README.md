@@ -1,3 +1,8 @@
+> **Fork of [mbillow/ha-chargepoint](https://github.com/mbillow/ha-chargepoint).** Differences:
+> - `python-chargepoint` v2.3.2 is vendored in `custom_components/chargepoint/python_chargepoint/`, patched so a Datadome captcha (HTTP 403 with a captcha URL) raises `DatadomeCaptcha` instead of being swallowed into a generic `FORBIDDEN` error. That means HA asks to reauthenticate instead of retrying forever.
+> - Every 403 logs its response body and a few safe headers at ERROR level.
+> - After a 403, setup and polling back off exponentially (5 min doubling to 6 h) without sending requests.
+
 # ChargePoint for Home Assistant
 
 A cloud-polling Home Assistant component to expose ChargePoint Home Charger, Account, and Public Station information.

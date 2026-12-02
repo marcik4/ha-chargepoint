@@ -9,10 +9,10 @@ from homeassistant.const import UnitOfElectricCurrent
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from python_chargepoint.exceptions import CommunicationError
 
 from . import ChargePointChargerEntity
 from .const import ACCT_HOME_CRGS, DATA_CLIENT, DATA_COORDINATOR, DOMAIN
+from .python_chargepoint.exceptions import CommunicationError
 
 _LOGGER = logging.getLogger(__name__)
 

@@ -15,7 +15,6 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
-from python_chargepoint.exceptions import CommunicationError
 
 from . import ChargePointChargerEntity, ChargePointEntity
 from .const import (
@@ -26,6 +25,7 @@ from .const import (
     DOMAIN,
     EXCEPTION_WARNING_MSG,
 )
+from .python_chargepoint.exceptions import CommunicationError
 
 _LOGGER = logging.getLogger(__name__)
 

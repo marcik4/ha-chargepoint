@@ -17,15 +17,6 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_ACCESS_TOKEN, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.selector import selector
-from python_chargepoint import ChargePoint
-from python_chargepoint.exceptions import (
-    CommunicationError,
-    DatadomeCaptcha,
-    InvalidSession,
-    LoginError,
-)
-from python_chargepoint.global_config import ZoomBounds
-from python_chargepoint.types import MapStation
 
 from .const import (
     CONF_COULOMB_TOKEN,
@@ -36,6 +27,15 @@ from .const import (
     POLL_INTERVAL_DEFAULT,
     POLL_INTERVAL_OPTIONS,
 )
+from .python_chargepoint import ChargePoint
+from .python_chargepoint.exceptions import (
+    CommunicationError,
+    DatadomeCaptcha,
+    InvalidSession,
+    LoginError,
+)
+from .python_chargepoint.global_config import ZoomBounds
+from .python_chargepoint.types import MapStation
 
 _LOGGER = logging.getLogger(__name__)
 

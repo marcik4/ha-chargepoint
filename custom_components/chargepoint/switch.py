@@ -7,11 +7,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from python_chargepoint.exceptions import CommunicationError
-from python_chargepoint.types import ChargeSchedule
 
 from . import ChargePointChargerEntity
 from .const import ACCT_HOME_CRGS, DATA_CLIENT, DATA_COORDINATOR, DOMAIN
+from .python_chargepoint.exceptions import CommunicationError
+from .python_chargepoint.types import ChargeSchedule
 
 
 class ChargePointScheduleSwitch(SwitchEntity, ChargePointChargerEntity):

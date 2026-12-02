@@ -23,23 +23,8 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 from pydantic import ValidationError
-from python_chargepoint import ChargePoint
-from python_chargepoint.exceptions import (
-    CommunicationError,
-    DatadomeCaptcha,
-    InvalidSession,
-    LoginError,
-)
-from python_chargepoint.session import ChargingSession
-from python_chargepoint.types import (
-    Account,
-    HomeChargerConfiguration,
-    HomeChargerSchedule,
-    HomeChargerStatus,
-    HomeChargerTechnicalInfo,
-    UserChargingStatus,
-)
 
+from .backoff import ForbiddenBackoff, get_backoff, is_forbidden
 from .const import (
     ACCT_CHARGER_CONFIG,
     ACCT_CHARGER_SCHEDULE,
@@ -62,6 +47,22 @@ from .const import (
     PUBLIC_STATION_ID_PREFIX,
     TOKEN_FILE_NAME,
     VERSION,
+)
+from .python_chargepoint import ChargePoint
+from .python_chargepoint.exceptions import (
+    CommunicationError,
+    DatadomeCaptcha,
+    InvalidSession,
+    LoginError,
+)
+from .python_chargepoint.session import ChargingSession
+from .python_chargepoint.types import (
+    Account,
+    HomeChargerConfiguration,
+    HomeChargerSchedule,
+    HomeChargerStatus,
+    HomeChargerTechnicalInfo,
+    UserChargingStatus,
 )
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -342,24 +343,18 @@ async def async_setup(hass: HomeAssistant, entry: ConfigEntry):
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
-    """Load the saved entities."""
-    _LOGGER.info(
-        "Version %s is starting, if you have any issues please report them here: %s",
-        VERSION,
-        ISSUE_URL,
-    )
-    username = entry.data[CONF_USERNAME]
-    coulomb_token: str = entry.data.get(CONF_ACCESS_TOKEN) or ""
-
-    # Scrub the password from the config entry if upgrading from <1.0.0.
-    remove_legacy_password(hass, entry)
-
-    # Cleanup the old session token from disk, we only store it in the ConfigEntry now.
-    await hass.async_add_executor_job(remove_session_token_from_disk, hass)
+async def _async_create_client(
+    username: str, coulomb_token: str, backoff: ForbiddenBackoff
+) -> ChargePoint:
+    """Create the ChargePoint client for setup, honouring the 403 backoff."""
+    if remaining := backoff.remaining():
+        raise ConfigEntryNotReady(
+            "ChargePoint is rejecting requests (HTTP 403); "
+            f"next attempt in {int(remaining)}s"
+        )
 
     try:
-        client: ChargePoint = await ChargePoint.create(
+        client = await ChargePoint.create(
             username,
             coulomb_token=coulomb_token,
         )
@@ -376,12 +371,63 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
         _LOGGER.error("Failed to authenticate to ChargePoint")
         raise ConfigEntryAuthFailed(exc) from exc
     except CommunicationError as exc:
+        if is_forbidden(exc):
+            delay = backoff.record_forbidden()
+            _LOGGER.error(
+                "ChargePoint rejected setup with HTTP 403; backing off for %ds",
+                delay,
+            )
+            raise ConfigEntryNotReady(
+                f"ChargePoint is rejecting requests (HTTP 403); retry in {int(delay)}s"
+            ) from exc
         _LOGGER.error("Failed to communicate with ChargePoint during setup")
         raise ConfigEntryNotReady from exc
 
+    backoff.reset()
+    return client
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
+    """Load the saved entities."""
+    _LOGGER.info(
+        "Version %s is starting, if you have any issues please report them here: %s",
+        VERSION,
+        ISSUE_URL,
+    )
+    username = entry.data[CONF_USERNAME]
+    coulomb_token: str = entry.data.get(CONF_ACCESS_TOKEN) or ""
+
+    # Scrub the password from the config entry if upgrading from <1.0.0.
+    remove_legacy_password(hass, entry)
+
+    # Cleanup the old session token from disk, we only store it in the ConfigEntry now.
+    await hass.async_add_executor_job(remove_session_token_from_disk, hass)
+
+    backoff = get_backoff(entry.entry_id)
+    client: ChargePoint = await _async_create_client(username, coulomb_token, backoff)
+
     hass.data.setdefault(DOMAIN, {})
 
-    async def async_update_data():
+    async def async_update_data() -> dict[str, Any]:
+        if remaining := backoff.remaining():
+            raise UpdateFailed(
+                "ChargePoint is rejecting requests (HTTP 403); "
+                f"skipping update, next attempt in {int(remaining)}s"
+            )
+        try:
+            data = await _async_fetch_update_data()
+        except UpdateFailed as err:
+            if is_forbidden(err.__cause__):
+                delay = backoff.record_forbidden()
+                _LOGGER.error(
+                    "ChargePoint rejected update with HTTP 403; backing off for %ds",
+                    delay,
+                )
+            raise
+        backoff.reset()
+        return data
+
+    async def _async_fetch_update_data() -> dict[str, Any]:
         nonlocal client
         try:
             data = await _async_coordinator_update(client, entry, coordinator.data)

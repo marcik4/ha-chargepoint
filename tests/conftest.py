@@ -6,17 +6,17 @@ import pytest
 from homeassistant.const import CONF_ACCESS_TOKEN
 from pydantic import ValidationError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from python_chargepoint.exceptions import (
-    CommunicationError,
-    DatadomeCaptcha,
-    InvalidSession,
-    LoginError,
-)
 
 from custom_components.chargepoint.const import (
     CONF_USERNAME,
     DOMAIN,
     OPTION_PUBLIC_CHARGERS,
+)
+from custom_components.chargepoint.python_chargepoint.exceptions import (
+    CommunicationError,
+    DatadomeCaptcha,
+    InvalidSession,
+    LoginError,
 )
 
 # ---------------------------------------------------------------------------
@@ -27,6 +27,16 @@ from custom_components.chargepoint.const import (
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Ensure HA loads from custom_components/ for all tests."""
+
+
+@pytest.fixture(autouse=True)
+def reset_forbidden_backoff():
+    """Backoff state is module-level and test entries share an entry_id."""
+    from custom_components.chargepoint import backoff
+
+    backoff._BACKOFFS.clear()
+    yield
+    backoff._BACKOFFS.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -215,7 +225,9 @@ def make_charging_status_validation_error():
     """A real pydantic ValidationError, as raised by ChargingSession.async_refresh()
     when the session API returns an empty payload for a session_id it just
     reported as active (see mbillow/ha-chargepoint#98)."""
-    from python_chargepoint.session import _ChargingStatusData
+    from custom_components.chargepoint.python_chargepoint.session import (
+        _ChargingStatusData,
+    )
 
     try:
         _ChargingStatusData.model_validate({})
