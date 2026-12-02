@@ -31,12 +31,9 @@ from .types import (
     UserChargingStatus,
 )
 
-# Vendored from python-chargepoint v2.3.2. Keep the upstream user agent
-# rather than deriving it from this package's (vendored) module path.
-MODULE_NAME = "python_chargepoint"
-MODULE_VERSION = "2.3.2"
-
-USER_AGENT = f"{MODULE_NAME}/{MODULE_VERSION}"
+# Vendored from python-chargepoint v2.3.2. Identify honestly as this
+# integration, without the python_chargepoint token.
+USER_AGENT = "ha-chargepoint/1.4.2 (+https://github.com/marcik4/ha-chargepoint)"
 COULOMB_SESSION = "coulomb_sess"
 SSO_SESSION = "auth-session"
 COOKIE_DOMAIN = ".chargepoint.com"
